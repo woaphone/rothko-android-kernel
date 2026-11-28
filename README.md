@@ -1,3 +1,63 @@
+# Redmi K70 Ultra · Android 18 / Linux 7.3
+
+这是 Redmi K70 至尊版（`rothko`，MediaTek MT6989）的内核移植。当前分支 `rothko/android18-7.3` 以 Android Common Kernel `bf136280696b` 为基线，接入 6.18 的设备支持，并提供 NoGZ/VHE 单包构建。[ACK 基线](https://android.googlesource.com/kernel/common/+/bf136280696b06966b7c6b2cfb7cf583431ba43d) · [设备移植提交](https://github.com/woaphone/rothko-android-kernel-7.3/commit/94c5b21a9e74b1a7e0c491bc3d1ab3d13853a11b)
+
+## 当前进度
+
+以下状态记录于 2026-11-29。
+
+| 项目 | 状态 |
+| --- | --- |
+| Android 启动 | 7.3 已实机进入桌面，验证了 UFS 枚举、`/data` 挂载、ADB 和 SurfaceFlinger 启动。 |
+| GPU 与显示 | 已接入 Mali CSF 固件，修复 GPUFREQ 绑定和 EGL 初始化所依赖的驱动路径。 |
+| Wi-Fi | 已接入 MT6639 固件和复位处理。持续连网及断链恢复待补实机记录。 |
+| 蓝牙 | 修复 UART 关闭后重开时的 APDMA 描述符恢复，用户确认蓝牙可以开启。 |
+| KernelSU | 内建主线 `339c2ac7`（版本 32741），实机 `su` 已取得 UID 0。[KernelSU 源提交](https://github.com/tiann/KernelSU/commit/339c2ac700e71ed2f33067dab137fc5a74b56725) |
+| 重启 | 详细 pstore 将旧版卡点定位到 `arm-ffa` 关机入口。修复已编译、验签并回读。系统内重启与进入 fastboot 的修复后日志待补。 |
+
+## 构建单包内核
+
+使用 Linux x86-64 或 WSL2，安装 Git 和 Android Repo。这个仓库对应 AOSP 内核工作区里的 `common/`。用 `common-android18-7.3` manifest 同步 Kleaf 和各预编译依赖，再切到设备分支。已验证工作区的 manifest 提交为 `738ede0f697c`。[AOSP manifest](https://android.googlesource.com/kernel/manifest/+/refs/heads/common-android18-7.3)
+
+```sh
+mkdir -p rothko-kernel
+cd rothko-kernel
+repo init -u https://android.googlesource.com/kernel/manifest -b common-android18-7.3
+repo sync -c -j4
+git -C common fetch https://github.com/woaphone/rothko-android-kernel-7.3.git refs/heads/rothko/android18-7.3
+git -C common switch --detach FETCH_HEAD
+```
+
+从匹配设备 ROM 的原厂 vendor 提取下表文件，放到 `common/firmware/rothko/`。这些文件是本地编译输入，下表 SHA-256 可用于核对已验证的版本。[固件配置](arch/arm64/configs/rothko_nogz_vhe_defconfig)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `mali_csffw.bin` | `946f0d4bae90b7a2da47b8c4c82841c4534c289ae0569c1a043a487a6b4bb4fe` |
+| `WIFI_MT6639_PATCH_MCU_dx3_1_hdr.bin` | `aa7f88e6e63b14522c994ecdcab060cc20c85019c622f0f278dd4d0959520b66` |
+| `WIFI_RAM_CODE_MT6639_dx3_1.bin` | `fb864f9ff64e22752dc61dc1d4b2f321caf23430b7ab7c9599c769719e5bd64e` |
+| `wifi.cfg` | `41eb07f3da4621d36b2a5958b9a9bb52dbca590a8b822c8a3c6def12b6abf4c1` |
+| `txpowerctrl.cfg` | `d75fb33e6b49f1c2480ed990cd5db6be69602785fa64c92c3d47f2476e93e3b1` |
+| `BT_RAM_CODE_MT6639_dx3_1_hdr.bin` | `7e6e5945733167ffe1c17061aeb06e48397dac8266f111ccf42efd23b9c75a6e` |
+
+从工作区根目录运行已验证的 Kleaf 构建入口。Kleaf 配置指定 Clang `r596125` 和 Rust `1.98.1.p1`。[工具链版本](bazel/constants.scl)
+
+```sh
+tools/bazel run --config=fast --config=stamp --jobs=8 --lto=none \
+  --defconfig_fragment=//common:rothko_nogz_vhe_defconfigs \
+  //common:rothko_dist -- --destdir=out/rothko/dist
+```
+
+在 `out/rothko/dist/` 中可取 `Image.lz4`、`vmlinux`、`.config`、`System.map` 和模块清单。当前交付的 `boot.img` 用 `Image.lz4` 封装为 64 MiB、header v4、无 ramdisk 的单个镜像，并按设备现有的 AVB 配置签名。
+
+## 从 6.18 移植到 7.3
+
+1. **保留目标树历史。** 在目标 ACK 分支上导入设备独有驱动，对共用文件做三方合并。检查目标树已有的驱动、头文件和 Kconfig 依赖，避免重复导出模块。构建入口在 [`BUILD.bazel`](BUILD.bazel)，设备配置从 [`rothko_gki.fragment`](arch/arm64/configs/rothko_gki.fragment) 和 [`rothko_nogz_vhe_defconfig`](arch/arm64/configs/rothko_nogz_vhe_defconfig) 接入。
+2. **先打通存储和显示。** 以目标 ROM 的运行设备树为准，核对 DVFSRC、调压器、UFS host/PHY 和 SCSI WLUN。确认 `/data` 挂载后，再检查 GPUFREQ、Mali 固件加载、EGL 和 SurfaceFlinger。[DVFSRC 驱动](drivers/soc/mediatek/mtk-dvfsrc.c) · [固件加载器](drivers/base/firmware_loader/main.c)
+3. **复核无线设备重新开启。** 蓝牙预校准会先开关一次 UART，Android 随后再打开。每次打开都要让 8250 恢复 MediaTek 驱动持有的 DMA 描述符并重新申请通道。验收应覆盖 `0xfc6f` 应答、蓝牙反复开关和 Wi-Fi 断链恢复。[MediaTek 8250](drivers/tty/serial/8250/8250_mtk.c) · [8250 DMA](drivers/tty/serial/8250/8250_dma.c)
+4. **区分 FF-A 卸载与硬件复位。** 本机 NoGZ、FF-A 1.0、无 kexec 的组合沿用 6.18 的硬件重启行为。移植时核对实际协商版本和目标配置，再分别验收系统内重启回到 Android，以及 `adb reboot bootloader` 后枚举到 fastboot。[FF-A 驱动](drivers/firmware/arm_ffa/driver.c)
+
+---
+
 # How do I submit patches to Android Common Kernels
 
 1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
