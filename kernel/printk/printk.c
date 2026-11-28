@@ -1179,6 +1179,10 @@ void __init setup_log_buf(int early)
 	if (log_buf != __log_buf)
 		return;
 
+	/* Keep the diagnostic ring out of the bootloader's Image footprint. */
+	if (!new_log_buf_len && IS_ENABLED(CONFIG_SECURITY_SELINUX_ROTHKO_DIAGNOSTIC))
+		log_buf_len_update(4UL << 20);
+
 	if (!early && !new_log_buf_len)
 		log_buf_add_cpu();
 

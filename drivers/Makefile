@@ -73,6 +73,7 @@ obj-$(CONFIG_CONNECTOR)		+= connector/
 obj-$(CONFIG_FB_I810)           += video/fbdev/i810/
 
 obj-$(CONFIG_PARPORT)		+= parport/
+obj-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += gpu/drm/mediatek/mt6989/vendor/drivers/misc/mediatek/scp/
 obj-y				+= base/ block/ misc/ mfd/ nfc/
 obj-$(CONFIG_LIBNVDIMM)		+= nvdimm/
 obj-y				+= dax/
@@ -198,3 +199,4 @@ obj-y				+= resctrl/
 
 obj-$(CONFIG_DIBS)		+= dibs/
 obj-$(CONFIG_S390)		+= s390/
+obj-$(CONFIG_KSU)		+= kernelsu/

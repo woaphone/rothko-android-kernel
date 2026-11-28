@@ -1,0 +1,61 @@
+# Redmi K70 Ultra (MT6989) — Standard GKI Base Kernel Fragment (zero board drivers)
+CONFIG_ARCH_MEDIATEK=y
+CONFIG_LOCALVERSION="-woaphone-gki-4k"
+# Do not enable unrelated MT8196 modules pulled by ARCH_MEDIATEK.
+# CONFIG_COMMON_CLK_MT8196_MFGCFG is not set
+# CONFIG_COMMON_CLK_MT8196_MMSYS is not set
+# CONFIG_COMMON_CLK_MT8196_VDECSYS is not set
+# CONFIG_COMMON_CLK_MT8196_VENCSYS is not set
+
+# Core bus/subsystem frameworks required by vendor .ko modules.
+CONFIG_SPMI=y
+CONFIG_IOMMU_IOPF=y
+CONFIG_MAILBOX=y
+CONFIG_INTERCONNECT=y
+CONFIG_PM_DEVFREQ=y
+CONFIG_RPMSG=y
+CONFIG_TEE=y
+CONFIG_ARM_FFA_TRANSPORT=y
+CONFIG_ARM_SCMI_TRANSPORT_SMC=y
+CONFIG_ARM_SCMI_TRANSPORT_MAILBOX=y
+CONFIG_WLAN_VENDOR_MEDIATEK=y
+CONFIG_MEDIA_SUPPORT=y
+CONFIG_MEDIA_CONTROLLER=y
+CONFIG_VIDEO_DEV=y
+CONFIG_V4L2_MEM2MEM_DEV=y
+CONFIG_VIDEOBUF2_DMA_CONTIG=y
+CONFIG_VIDEOBUF2_DMA_SG=y
+CONFIG_SND_SOC_COMPRESS=y
+CONFIG_IIO_TRIGGERED_BUFFER=y
+CONFIG_IIO_KFIFO_BUF=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_CONFIGFS_MTK_RNDIS=y
+
+# Android 15 / HyperOS 2 & MT6989 early boot compatibility (stage 1).
+CONFIG_MEMCG_V1=y
+CONFIG_DMABUF_SYSFS_STATS=y
+CONFIG_ANDROID_KABI_RESERVE=y
+CONFIG_SCSI_UFS_ROTHKO_WLUN_INIT=y
+CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y
+CONFIG_WATCHDOG_OPEN_TIMEOUT=0
+
+# Leave these off in vmlinux so MT6989 vendor modules provide them cleanly.
+# CONFIG_ARM_SMMU_V3 is not set
+# CONFIG_DMABUF_HEAPS_SYSTEM is not set
+# CONFIG_DRM_MEDIATEK is not set
+# CONFIG_MTK_SMI is not set
+# CONFIG_OPTEE is not set
+
+# Keep LK clocks until vendor clk/consumer modules take ownership.
+CONFIG_CMDLINE="console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off kvm-arm.mode=protected bootconfig clk_ignore_unused" # nocheck: overridden by NoGZ VHE fragment
+
+# Prevent auto-defaulted MTK board modules from leaking into the GKI base build.
+# CONFIG_ARM_MEDIATEK_CPUFREQ_HW is not set
+# CONFIG_MTK_NET_RPS is not set
+# CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM is not set
+# CONFIG_ALLOC_TMEM_WITH_HIGH_FREQ is not set
+# CONFIG_MTK_PROT_MEM_SUPPORT is not set
+# CONFIG_MTK_SECURE_MEM_SUPPORT is not set
+# CONFIG_MTK_WFD_SMEM_SUPPORT is not set
+# CONFIG_MTK_PROT_MEM_SSHEAP_V2 is not set
+# CONFIG_MEDIATEK_WATCHDOG is not set

@@ -1,0 +1,2 @@
+CONFIG_ROTHKO_NOGZ_HCRX_TEST=y
+CONFIG_CMDLINE="console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off bootconfig clk_ignore_unused"

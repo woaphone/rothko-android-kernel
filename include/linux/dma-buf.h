@@ -500,6 +500,12 @@ struct dma_buf {
 
 		__poll_t active;
 	} cb_in, cb_out;
+#ifdef CONFIG_DMABUF_SYSFS_STATS
+	struct dma_buf_sysfs_entry {
+		struct kobject kobj;
+		struct dma_buf *dmabuf;
+	} *sysfs_entry;
+#endif
 };
 
 /**

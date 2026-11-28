@@ -50,3 +50,12 @@ config SCSI_UFS_HWMON
 	  a hardware monitoring device will be created for the UFS device.
 
 	  If unsure, say N.
+
+config SCSI_UFS_ROTHKO_WLUN_INIT
+	bool "Redmi K70 Ultra built-in UFS WLUN registration"
+	depends on SCSI_UFSHCD=y && ARCH_MEDIATEK
+	default SCSI_UFS_ROTHKO
+	help
+	  Use the rothko-specific initcall to register the UFS device
+	  well-known LUN driver from the built-in core, including when
+	  the MediaTek host driver is built separately as a module.

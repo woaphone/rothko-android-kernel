@@ -1045,6 +1045,9 @@ struct sk_buff {
 			__u16	csum_offset;
 		};
 	};
+#if IS_ENABLED(CONFIG_MTK_ROTHKO_WLAN)
+	u64			rothko_tx_flags;
+#endif
 	__u32			priority;
 	int			skb_iif;
 	__u32			hash;

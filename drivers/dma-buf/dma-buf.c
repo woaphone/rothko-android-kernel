@@ -36,6 +36,8 @@
 #define CREATE_TRACE_POINTS
 #include <trace/events/dma_buf.h>
 
+#include "dma-buf-sysfs-stats.h"
+
 /*
  * dmabuf->name must be accessed with holding dmabuf->name_lock.
  * we need to take the lock around the tracepoint call itself where
@@ -180,6 +182,7 @@ static void dma_buf_release(struct dentry *dentry)
 	 */
 	BUG_ON(dmabuf->cb_in.active || dmabuf->cb_out.active);
 
+	dma_buf_stats_teardown(dmabuf);
 	dmabuf->ops->release(dmabuf);
 
 	if (dmabuf->resv == (struct dma_resv *)&dmabuf[1])
@@ -759,6 +762,14 @@ struct dma_buf *dma_buf_export(const struct dma_buf_export_info *exp_info)
 		dma_resv_init(dmabuf->resv);
 	} else {
 		dmabuf->resv = resv;
+	}
+
+	ret = dma_buf_stats_setup(dmabuf, file);
+	if (ret) {
+		if (!resv)
+			dma_resv_fini(dmabuf->resv);
+		kfree(dmabuf);
+		goto err_file;
 	}
 
 	file->private_data = dmabuf;
@@ -1909,9 +1920,17 @@ static inline void dma_buf_uninit_debugfs(void)
 
 static int __init dma_buf_init(void)
 {
+	int ret;
+
 	dma_buf_mnt = kern_mount(&dma_buf_fs_type);
 	if (IS_ERR(dma_buf_mnt))
 		return PTR_ERR(dma_buf_mnt);
+
+	ret = dma_buf_init_sysfs_statistics();
+	if (ret) {
+		kern_unmount(dma_buf_mnt);
+		return ret;
+	}
 
 	dma_buf_init_debugfs();
 	return 0;
@@ -1921,6 +1940,7 @@ subsys_initcall(dma_buf_init);
 static void __exit dma_buf_deinit(void)
 {
 	dma_buf_uninit_debugfs();
+	dma_buf_uninit_sysfs_statistics();
 	kern_unmount(dma_buf_mnt);
 }
 __exitcall(dma_buf_deinit);

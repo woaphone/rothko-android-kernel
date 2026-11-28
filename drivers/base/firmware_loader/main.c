@@ -470,7 +470,6 @@ static int fw_decompress_xz(struct device *dev, struct fw_priv *fw_priv,
 /* direct firmware loading support */
 static char fw_path_para[256];
 static const char * const fw_path[] = {
-	fw_path_para,
 	"/lib/firmware/updates/" UTS_RELEASE,
 	"/lib/firmware/updates",
 	"/lib/firmware/" UTS_RELEASE,
@@ -494,9 +493,10 @@ fw_get_filesystem_firmware(struct device *device, struct fw_priv *fw_priv,
 					     const void *in_buffer))
 {
 	size_t size;
-	int i, len, maxlen = 0;
+	int i = 0, len;
 	int rc = -ENOENT;
-	char *path, *nt = NULL;
+	char custom_paths[sizeof(fw_path_para)], *next;
+	char *path;
 	size_t msize = INT_MAX;
 	void *buffer = NULL;
 
@@ -511,24 +511,18 @@ fw_get_filesystem_firmware(struct device *device, struct fw_priv *fw_priv,
 		return -ENOMEM;
 
 	wait_for_initramfs();
-	for (i = 0; i < ARRAY_SIZE(fw_path); i++) {
+	strscpy(custom_paths, fw_path_para, sizeof(custom_paths));
+	custom_paths[strcspn(custom_paths, "\n")] = '\0';
+	next = custom_paths;
+	while (next || i < ARRAY_SIZE(fw_path)) {
+		const char *dir = next ? strsep(&next, ",") : fw_path[i++];
 		size_t file_size = 0;
 		size_t *file_size_ptr = NULL;
 
-		/* skip the unset customized path */
-		if (!fw_path[i][0])
+		if (!*dir)
 			continue;
 
-		/* strip off \n from customized path */
-		maxlen = strlen(fw_path[i]);
-		if (i == 0) {
-			nt = strchr(fw_path[i], '\n');
-			if (nt)
-				maxlen = nt - fw_path[i];
-		}
-
-		len = snprintf(path, PATH_MAX, "%.*s/%s%s",
-			       maxlen, fw_path[i],
+		len = snprintf(path, PATH_MAX, "%s/%s%s", dir,
 			       fw_priv->fw_name, suffix);
 		if (len >= PATH_MAX) {
 			rc = -ENAMETOOLONG;

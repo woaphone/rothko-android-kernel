@@ -66,6 +66,13 @@ menuconfig DMABUF_HEAPS
 	  allows userspace to allocate dma-bufs that can be shared
 	  between drivers.
 
+config DMABUF_SYSFS_STATS
+	bool "DMA-BUF per-buffer sysfs statistics"
+	depends on DMA_SHARED_BUFFER && SYSFS
+	help
+	  Expose the exporter name and size of each buffer under
+	  /sys/kernel/dmabuf/buffers for Android memory accounting.
+
 source "drivers/dma-buf/heaps/Kconfig"
 
 endmenu
