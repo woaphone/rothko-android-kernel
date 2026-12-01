@@ -4,13 +4,13 @@
 
 ## 当前进度
 
-以下状态记录于 2026-11-29。
+以下状态更新于 2026-12-01。
 
 | 项目 | 状态 |
 | --- | --- |
 | Android 启动 | 7.3 已实机进入桌面，验证了 UFS 枚举、`/data` 挂载、ADB 和 SurfaceFlinger 启动。 |
 | GPU 与显示 | 已接入 Mali CSF 固件，修复 GPUFREQ 绑定和 EGL 初始化所依赖的驱动路径。 |
-| Wi-Fi | 已接入 MT6639 固件和复位处理。持续连网及断链恢复待补实机记录。 |
+| Wi-Fi 与 KeyMint | 已接入 MT6639 固件和复位处理。针对 Wi-Fi 随机 MAC 和热点触发的框架崩溃，修复了 MiTEE 共享缓冲区注销后跳过 FF-A 回收的问题。两版单包工作树均通过 Kleaf 与 AK3 校验，随机 MAC 和热点在新镜像上的实机结果待补。 [MiTEE 驱动](drivers/tee/mt6989/ffa_abi.c) |
 | 蓝牙 | 修复 UART 关闭后重开时的 APDMA 描述符恢复，用户确认蓝牙可以开启。 |
 | KernelSU | 内建主线 `339c2ac7`（版本 32741），实机 `su` 已取得 UID 0。[KernelSU 源提交](https://github.com/tiann/KernelSU/commit/339c2ac700e71ed2f33067dab137fc5a74b56725) |
 | 重启 | 详细 pstore 将旧版卡点定位到 `arm-ffa` 关机入口。修复已编译、验签并回读。系统内重启与进入 fastboot 的修复后日志待补。 |
