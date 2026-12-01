@@ -1,0 +1,92 @@
+name: Import Rothko kernel history
+
+on:
+  push:
+    branches:
+      - migration-bootstrap
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      MIGRATION_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Import the two published source branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=credential.helper
+          export GIT_CONFIG_VALUE_0='!f() { if [ "$1" = get ]; then printf "username=x-access-token\npassword=%s\n" "$MIGRATION_TOKEN"; fi; }; f'
+
+          git init --bare "$RUNNER_TEMP/rothko-import.git"
+          cd "$RUNNER_TEMP/rothko-import.git"
+          git config http.version HTTP/1.1
+          git config http.lowSpeedLimit 1
+          git config http.lowSpeedTime 180
+          git config pack.threads 3
+          git config pack.windowMemory 128m
+          git config gc.auto 0
+          git remote add upstream618 https://github.com/woaphone/android_kernel_xiaomi_rothko.git
+          git remote add upstream73 https://github.com/woaphone/rothko-android-kernel-7.3.git
+          git remote add target "https://github.com/$GITHUB_REPOSITORY.git"
+
+          branch618=refs/heads/rothko-android17-6.18
+          branch73=refs/heads/rothko/android18-7.3
+          tip618=a596fa1dee437651c7ffb98e11cf76d1d0807b4a
+          tip73=49a8e2cb788f1472be5b315b6b9948e42a3bf1c0
+
+          fetch_branch() {
+              local source="$1" branch="$2" tip="$3"
+              printf 'Fetching full history for %s\n' "$branch"
+              if ! timeout 25m git fetch --no-tags --progress "$source" "$branch:$branch"; then
+                  timeout 25m git -c http.version=HTTP/2 fetch --no-tags --progress "$source" "$branch:$branch"
+              fi
+              test "$(git rev-parse "$branch")" = "$tip"
+              git count-objects -vH
+              df -h "$RUNNER_TEMP"
+          }
+
+          fetch_branch upstream618 "$branch618" "$tip618"
+          fetch_branch upstream73 "$branch73" "$tip73"
+          test "$(git rev-parse --is-shallow-repository)" = false
+
+          git rev-list --objects "$tip618" "$tip73" \
+              | git cat-file --batch-check='%(objecttype) %(objectsize) %(objectname) %(rest)' \
+              | awk '
+                  $1 == "blob" && $2 > max { max = $2 }
+                  $1 == "blob" && $2 > 104857600 { print; oversized++ }
+                  END { printf "Largest blob: %d bytes\n", max; exit oversized != 0 }
+              '
+
+          push_branch() {
+              local branch="$1" next="$2" previous="$3"
+              if [ "$previous" = "$next" ]; then return; fi
+              if [ -n "$previous" ]; then git merge-base --is-ancestor "$previous" "$next"; fi
+              git show -s --format='Sending %h (%cs) %s' "$next"
+              git push --porcelain --progress target "$next:$branch"
+          }
+
+          previous=$(git ls-remote --refs target "$branch618" | cut -f1)
+          for year in 2011 2016 2020 2023; do
+              next=$(git rev-list -1 --first-parent --before="$year-01-01T00:00:00Z" "$tip618")
+              if [ -z "$next" ]; then continue; fi
+              if [ -n "$previous" ] && git merge-base --is-ancestor "$next" "$previous"; then continue; fi
+              push_branch "$branch618" "$next" "$previous"
+              previous="$next"
+          done
+          push_branch "$branch618" "$tip618" "$previous"
+
+          previous=$(git ls-remote --refs target "$branch73" | cut -f1)
+          push_branch "$branch73" "$tip73" "$previous"
+
+          actual618=$(git ls-remote --refs target "$branch618" | cut -f1)
+          actual73=$(git ls-remote --refs target "$branch73" | cut -f1)
+          test "$actual618" = "$tip618"
+          test "$actual73" = "$tip73"
+          printf 'Verified %s %s\nVerified %s %s\n' "$actual618" "$branch618" "$actual73" "$branch73"
